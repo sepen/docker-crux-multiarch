@@ -6,7 +6,7 @@ include ../Makefile
 # ----------------------------
 # Targets
 # ----------------------------
-prepare-targets: amd64 arm64v8 arm32v7
+prepare-targets: amd64 arm64v8 arm32v7 386
 
 # ----------------------------
 # Rootfs downloads
@@ -45,3 +45,13 @@ arm32v7.rootfs.tar:
 	tar --delete -f .arm32v7.tmp/rootfs/crux-3.8-armhf.rootfs.tar dev/console boot/ lib/firmware/ lib/modules/
 	mv .arm32v7.tmp/rootfs/crux-3.8-armhf.rootfs.tar arm32v7.rootfs.tar
 	rm -rf .arm32v7.tmp
+
+386: 386.rootfs.tar
+386.rootfs.tar:
+	@echo ">> Preparing 386 rootfs"
+	curl -C - -LO https://github.com/sepen/crux-i686/releases/download/3.8/crux-3.8-i686.rootfs.tar.xz
+	mkdir -p .386.tmp/rootfs
+	unxz -k -c crux-3.8-i686.rootfs.tar.xz > .386.tmp/rootfs/crux-3.8-i686.rootfs.tar
+	tar --delete -f .386.tmp/rootfs/crux-3.8-i686.rootfs.tar dev/console boot/ lib/firmware/ lib/modules/
+	mv .386.tmp/rootfs/crux-3.8-i686.rootfs.tar 386.rootfs.tar
+	rm -rf .386.tmp

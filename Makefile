@@ -3,7 +3,7 @@
 # ----------------------------
 BASE_DIR := $(shell cd $(dir $(realpath $(lastword $(MAKEFILE_LIST)))) && pwd)
 IMAGE_NAME ?= sepen/crux-multiarch
-PLATFORMS ?= linux/amd64 linux/arm64 linux/arm/v7
+PLATFORMS ?= linux/amd64 linux/arm64 linux/arm/v7 linux/386
 FOLDERS := 3.7 3.8
 LATEST := 3.8
 

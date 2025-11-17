@@ -46,6 +46,9 @@ COPY files/ /files
 RUN if [ ${TARGETARCH} = "amd64" ]; then \
       echo "Applying x86_64 configuration"; \
       cp /files/x86_64/*.conf /rootfs/etc/; \
+    elif [ ${TARGETARCH} = "i386" ]; then \
+      echo "Applying i686 configuration"; \
+      cp /files/i386/*.conf /rootfs/etc/; \
     elif [ ${TARGETARCH} = "arm64" ]; then \
       echo "Applying arm64 configuration"; \
       cp /files/arm64/*.conf /rootfs/etc/; \
