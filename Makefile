@@ -4,8 +4,14 @@
 BASE_DIR := $(shell cd $(dir $(realpath $(lastword $(MAKEFILE_LIST)))) && pwd)
 IMAGE_NAME ?= sepen/crux-multiarch
 PLATFORMS ?= linux/amd64 linux/arm64 linux/arm/v7 linux/386
-FOLDERS := 3.7 3.8
-LATEST := 3.8
+PLATFORMS_CSV = $(shell echo $(PLATFORMS) | tr ' ' ',')
+# Order matters: an -updated image is built FROM the upstream image of the
+# same version on Docker Hub, so the upstream folder must be pushed first.
+# 3.7 no longer changes and has no 386 rootfs; publish it by hand with
+# make FOLDERS=3.7 PLATFORMS="linux/amd64 linux/arm64 linux/arm/v7" push
+FOLDERS := 3.8 3.8-updated
+# latest follows the newest -updated image
+LATEST := 3.8-updated
 
 # Detect docker or podman
 HAVE_DOCKER := $(shell command -v docker 2>/dev/null)
@@ -59,12 +65,13 @@ ifeq ($(ENGINE),docker)
 
 # The docker exporter (--load) cannot import a manifest list, so with more
 # than one platform the images are only built and kept in the buildx cache
-BUILD_OUTPUT := $(if $(filter 1,$(words $(PLATFORMS))),--load,)
+BUILD_OUTPUT = $(if $(filter 1,$(words $(PLATFORMS))),--load,)
 
 build: prepare
 	@echo ">> Building multi-arch image (no push)"
 	@for FOLDER in $(FOLDERS); do \
-		docker buildx build --platform=$(shell echo $(PLATFORMS) | tr ' ' ',') \
+		echo ">> $(IMAGE_NAME):$$FOLDER for $(PLATFORMS_CSV)"; \
+		docker buildx build --platform=$(PLATFORMS_CSV) \
 			-t $(IMAGE_NAME):$$FOLDER \
 			-f $(BASE_DIR)/$$FOLDER/Dockerfile \
 			$(BUILD_OUTPUT) \
@@ -74,20 +81,14 @@ build: prepare
 push: prepare
 	@echo ">> Building and pushing multi-arch image"
 	@for FOLDER in $(FOLDERS); do \
-		if [ "$$FOLDER" = "$(LATEST)" ]; then \
-			docker buildx build --platform=$(shell echo $(PLATFORMS) | tr ' ' ',') \
-				-t $(IMAGE_NAME):$$FOLDER \
-				-t $(IMAGE_NAME):latest \
-				-f $(BASE_DIR)/$$FOLDER/Dockerfile \
-				--push \
-				$(BASE_DIR)/$$FOLDER ; \
-		else \
-			docker buildx build --platform=$(shell echo $(PLATFORMS) | tr ' ' ',') \
-				-t $(IMAGE_NAME):$$FOLDER \
-				-f $(BASE_DIR)/$$FOLDER/Dockerfile \
-				--push \
-				$(BASE_DIR)/$$FOLDER ; \
-		fi ; \
+		TAGS="-t $(IMAGE_NAME):$$FOLDER"; \
+		[ "$$FOLDER" = "$(LATEST)" ] && TAGS="$$TAGS -t $(IMAGE_NAME):latest"; \
+		echo ">> $$TAGS for $(PLATFORMS_CSV)"; \
+		docker buildx build --platform=$(PLATFORMS_CSV) \
+			$$TAGS \
+			-f $(BASE_DIR)/$$FOLDER/Dockerfile \
+			--push \
+			$(BASE_DIR)/$$FOLDER || exit 1 ; \
 	done
 
 manifest:
@@ -120,7 +121,7 @@ build: prepare
 			podman build --platform $$PLATFORM \
 				--manifest $(IMAGE_NAME):$$FOLDER \
 				-f $(BASE_DIR)/$$FOLDER/Dockerfile \
-				$(BASE_DIR)/$$FOLDER ; \
+				$(BASE_DIR)/$$FOLDER || exit 1 ; \
 		done ; \
 	done
 
@@ -130,13 +131,13 @@ push:
 			echo ">> Pushing manifest $(IMAGE_NAME):$$FOLDER and latest to Docker Hub"; \
 			podman tag $(IMAGE_NAME):$$FOLDER $(IMAGE_NAME):latest ; \
 			podman manifest push --all $(IMAGE_NAME):$$FOLDER \
-				docker://docker.io/$(IMAGE_NAME):$$FOLDER ; \
+				docker://docker.io/$(IMAGE_NAME):$$FOLDER || exit 1 ; \
 			podman manifest push --all $(IMAGE_NAME):latest \
-				docker://docker.io/$(IMAGE_NAME):latest ; \
+				docker://docker.io/$(IMAGE_NAME):latest || exit 1 ; \
 		else \
 			echo ">> Pushing manifest $(IMAGE_NAME):$$FOLDER to Docker Hub"; \
 			podman manifest push --all $(IMAGE_NAME):$$FOLDER \
-				docker://docker.io/$(IMAGE_NAME):$$FOLDER ; \
+				docker://docker.io/$(IMAGE_NAME):$$FOLDER || exit 1 ; \
 		fi ; \
 	done
 

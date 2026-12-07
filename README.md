@@ -2,9 +2,17 @@
 
 Non-official, multi-architecture Docker images for CRUX Linux
 
-This repository provides non-official CRUX Linux images prebuilt for multiple CPU architectures: amd64, arm64, and arm/v7. They are ideal for developers, hobbyists, and enthusiasts who want to experiment with CRUX Linux in containerized environments.
+This repository provides non-official CRUX Linux images prebuilt for multiple CPU architectures: amd64, arm64, arm/v7 and 386. They are ideal for developers, hobbyists, and enthusiasts who want to experiment with CRUX Linux in containerized environments.
 
 ## Tags
+
+| Tag | Content | Architectures |
+|---|---|---|
+| `3.7`, `3.8` | CRUX release as published upstream, unchanged | amd64, arm64, arm/v7, 386 (3.8 only) |
+| `3.8-updated` | `3.8` upgraded with the packages available for that release when the image is published | amd64, arm64, arm/v7, 386 |
+| `latest` | The newest `-updated` image, now `3.8-updated` | amd64, arm64, arm/v7, 386 |
+
+When a new CRUX release comes out it gets both tags, for example `3.9` and `3.9-updated`, and `latest` moves to the new `-updated` image.
 
 See all available tags here: https://hub.docker.com/r/sepen/crux-multiarch/tags
 
