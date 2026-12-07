@@ -84,7 +84,8 @@ RUN \
 
 RUN \
   VERSION_STRING="${VERSION_STRING:-3.8-updated ($(date +%Y%m%d))}" && \
-  sed -e "s|version 3.8|version ${VERSION_STRING}|" -i /usr/bin/crux
+  sed -e "s|3\.8\"\$|${VERSION_STRING}\"|" -i /usr/bin/crux && \
+  grep -qF "${VERSION_STRING}" /usr/bin/crux
 
 # Cleanup
 RUN \
