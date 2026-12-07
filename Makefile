@@ -57,14 +57,18 @@ prepare:
 # ----------------------------
 ifeq ($(ENGINE),docker)
 
+# The docker exporter (--load) cannot import a manifest list, so with more
+# than one platform the images are only built and kept in the buildx cache
+BUILD_OUTPUT := $(if $(filter 1,$(words $(PLATFORMS))),--load,)
+
 build: prepare
 	@echo ">> Building multi-arch image (no push)"
 	@for FOLDER in $(FOLDERS); do \
 		docker buildx build --platform=$(shell echo $(PLATFORMS) | tr ' ' ',') \
 			-t $(IMAGE_NAME):$$FOLDER \
 			-f $(BASE_DIR)/$$FOLDER/Dockerfile \
-			--load \
-			$(BASE_DIR)/$$FOLDER ; \
+			$(BUILD_OUTPUT) \
+			$(BASE_DIR)/$$FOLDER || exit 1 ; \
 	done
 
 push: prepare
