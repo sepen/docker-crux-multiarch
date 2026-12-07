@@ -55,9 +55,32 @@ RUN if [ ${TARGETARCH} = "amd64" ]; then \
     fi
 
 # Upgrade system with packages from upstream repository
+# Remove Python bytecode caches that no package owns: pkgadd refuses to
+# overwrite them when a newer package ships the same file (the i686 rootfs
+# has one in _distutils_hack that blocks python3-setuptools)
 RUN \
-  cpk update && \
-  cpk upgrade
+  find /usr/lib/python3* -name '*.pyc' | sed 's|^/||' | sort > /tmp/pyc-disk && \
+  { grep '\.pyc$' /var/lib/pkg/db || true; } | sort -u > /tmp/pyc-owned && \
+  comm -23 /tmp/pyc-disk /tmp/pyc-owned | sed 's|^|/|' > /tmp/pyc-orphans && \
+  echo "Removing $(wc -l < /tmp/pyc-orphans) orphan .pyc file(s)" && \
+  cat /tmp/pyc-orphans && \
+  xargs -r rm -f < /tmp/pyc-orphans && \
+  rm -f /tmp/pyc-disk /tmp/pyc-owned /tmp/pyc-orphans
+
+# cpk reports a package it could not install but still exits 0, so check
+# its output too: a partly upgraded image must not be published
+RUN \
+  cpk update || exit 1 ; \
+  cpk upgrade > /tmp/cpk-upgrade.log 2>&1 ; \
+  rc=$? ; \
+  cat /tmp/cpk-upgrade.log ; \
+  if [ $rc -ne 0 ] || grep -q 'Failed to install' /tmp/cpk-upgrade.log; then \
+    echo "ERROR: cpk upgrade failed (exit $rc); packages not installed:" ; \
+    awk '/==> Upgrading package/ { pkg = $NF } /Failed to install/ { print "  " pkg }' \
+      /tmp/cpk-upgrade.log ; \
+    exit 1 ; \
+  fi ; \
+  rm -f /tmp/cpk-upgrade.log
 
 RUN \
   VERSION_STRING="${VERSION_STRING:-3.8-updated ($(date +%Y%m%d))}" && \
